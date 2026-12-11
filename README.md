@@ -115,3 +115,7 @@ See [RELATED_PROJECTS.md](RELATED_PROJECTS.md) for the full curated index of ope
 
 [MIT](LICENSE) for the text in this repository. Vendor documents stored here remain the property of their owners and are kept for
 reference; links to originals are given where available.
+
+## Security
+
+See [`SECURITY.md`](SECURITY.md) for supported versions and private vulnerability reporting. Do not open public issues for vulnerabilities.
