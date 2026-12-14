@@ -8,7 +8,7 @@ frame formats, field tables, scaling, captured frames, and links to the original
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Contributions welcome](https://img.shields.io/badge/contributions-welcome-brightgreen)
 
-[Protocol index](#protocol-index) · [Bluetooth guide](BLUETOOTH.md) · [How to read a page](#how-to-read-a-page) · [Related projects](RELATED_PROJECTS.md) · [Contributing](CONTRIBUTING.md) · [Template](TEMPLATE.md)
+[Protocol index](#protocol-index) · [Bluetooth guide](BLUETOOTH.md) · [How to read a page](#how-to-read-a-page) · [Repository structure](#repository-structure) · [Safety](#safety) · [Related projects](RELATED_PROJECTS.md) · [Contributing](CONTRIBUTING.md) · [Template](TEMPLATE.md)
 
 </div>
 
@@ -85,11 +85,36 @@ Every protocol page follows [TEMPLATE.md](TEMPLATE.md):
 Conventions: `LE` / `BE` = little / big-endian; `u16`, `s16`… = unsigned / signed integers; scaling is written as the value of one
 LSB (e.g. *0.01 V*); temperatures in *0.1 K* mean °C = (raw − 2731) / 10.
 
+## Repository structure
+
+```text
+Inverter-BMS-Decoded/
+├── <BRAND>/                 # 28 brand folders (ANT, BYD, DALY, DEYE, JK, PYLONTECH, SEPLOS, …)
+│   ├── README.md            # Primary protocol reference (follows TEMPLATE.md)
+│   ├── BLE.md / V3.md       # Separate transport or protocol-version pages where needed
+│   ├── PDFs/                # Freely downloadable vendor protocol specifications (24 PDFs)
+│   └── captures/            # Real device frame captures (serial numbers & MACs redacted)
+├── BLUETOOTH.md             # Cross-brand BLE GATT service table, disambiguation, and read-only polls
+├── RELATED_PROJECTS.md      # Curated index of open-source BMS/inverter decoders & test suites
+├── TEMPLATE.md              # Standard template for new protocol pages
+├── CONTRIBUTING.md          # Contribution, verification, and privacy guidelines
+└── SECURITY.md              # Vulnerability, privacy, and hardware-safety reporting policy
+```
+
+Two upstream JK BMS repositories ([`NEEY-electronic/JK`](https://github.com/NEEY-electronic/JK) and [`ArminJo/JK-BMSToPylontechCAN`](https://github.com/ArminJo/JK-BMSToPylontechCAN)) are included as git submodules under [`JK/`](JK/). To clone with submodules populated:
+
+```bash
+git clone --recurse-submodules https://github.com/Zektopic/Inverter-BMS-Decoded.git
+```
+
 ## Safety
 
-These pages describe how to *read* batteries. Several protocols also contain commands that switch MOSFETs, change charge
-parameters or calibration, or shut a pack down. Sending them to a live battery can damage it or create a fire risk. Read-only
-access is strongly recommended. Nothing here is endorsed by the manufacturers.
+> [!WARNING]
+> These pages describe how to *read* batteries. Several protocols also contain commands that switch MOSFETs, change charge
+> parameters or calibration, or shut a pack down. Sending them to a live battery can damage it or create a fire risk. Read-only
+> access is strongly recommended. Nothing here is endorsed by the manufacturers.
+
+When tapping physical buses (RS485, RS232, UART, or CAN) on live battery packs or hybrid inverters, use an isolated USB-to-RS485/CAN/UART adapter where appropriate and verify pinouts before connecting to avoid ground loops or hardware damage.
 
 ## Contributing
 

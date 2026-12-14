@@ -5,5 +5,14 @@ Thumbs.db
 .vscode/
 *.swp
 *~
+
+# Secrets / local environment
 .env
+.env.*
+*.pem
+*.key
+
+# Logs (allow protocol captures in BRAND/captures/ and BRAND/Logs/ per CONTRIBUTING.md)
 *.log
+!*/captures/*.log
+!*/Logs/*.log
