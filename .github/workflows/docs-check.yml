@@ -1,0 +1,114 @@
+name: Docs & Hygiene Check
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-docs:
+    name: Verify markdown links, brand index & hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check internal markdown links, brand index, and forbidden files
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import sys
+          import urllib.parse
+
+          root = pathlib.Path(".")
+          errors = []
+
+          # 1. Forbidden secret/environment files
+          for p in root.rglob("*"):
+              if ".git" in p.parts or p.is_dir():
+                  continue
+              if p.name == ".env" or p.name.startswith(".env.") or p.suffix in {".pem", ".key"}:
+                  errors.append(f"Forbidden secret/env file committed: {p.as_posix()}")
+
+          # 2. Brand directory coverage in root README.md
+          readme_text = (root / "README.md").read_text(encoding="utf-8")
+          for d in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith(".")):
+              if f"({d.name}/" not in readme_text and f"({d.name})" not in readme_text:
+                  errors.append(f"Brand directory '{d.name}' is not linked in README.md")
+
+          # 3. Internal markdown link and heading anchor verification
+          def slugify_github(heading: str) -> str:
+              s = heading.strip().lower()
+              s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)
+              s = s.replace("`", "")
+              s = re.sub(r"[^\w\s-]", "", s)
+              return s.replace(" ", "-")
+
+          md_files = sorted(p for p in root.rglob("*.md") if ".git" not in p.parts)
+          anchors_by_file = {}
+          for f in md_files:
+              text = f.read_text(encoding="utf-8", errors="replace")
+              counts = {}
+              anchors = set()
+              in_code = False
+              for line in text.splitlines():
+                  if line.strip().startswith("```"):
+                      in_code = not in_code
+                      continue
+                  if in_code:
+                      continue
+                  m = re.match(r"^#{1,6}\s+(.*)$", line)
+                  if m:
+                      slug = slugify_github(m.group(1))
+                      if slug in counts:
+                          counts[slug] += 1
+                          anchors.add(f"{slug}-{counts[slug]}")
+                      else:
+                          counts[slug] = 0
+                          anchors.add(slug)
+              anchors_by_file[f.resolve()] = anchors
+
+          link_re = re.compile(r"!?\[([^\]]*)\]\(([^)]+)\)")
+          for f in md_files:
+              # TEMPLATE.md intentionally contains placeholder links like [Vendor document](link)
+              if f.name == "TEMPLATE.md":
+                  continue
+              text = f.read_text(encoding="utf-8", errors="replace")
+              in_code = False
+              for lineno, line in enumerate(text.splitlines(), 1):
+                  if line.strip().startswith("```"):
+                      in_code = not in_code
+                      continue
+                  if in_code:
+                      continue
+                  for m in link_re.finditer(line):
+                      target = m.group(2).strip().split()[0]
+                      if target.startswith(("http://", "https://", "mailto:", "tel:")):
+                          continue
+                      if target.startswith("#"):
+                          anchor = target[1:]
+                          if anchor not in anchors_by_file[f.resolve()]:
+                              errors.append(f"{f.as_posix()}:{lineno}: missing anchor '{target}'")
+                      else:
+                          path_part, _, anchor = target.partition("#")
+                          path_part = urllib.parse.unquote(path_part)
+                          resolved = (f.parent / path_part).resolve()
+                          if not resolved.exists():
+                              errors.append(f"{f.as_posix()}:{lineno}: broken link '{target}'")
+                          elif anchor and resolved.is_file() and resolved.suffix == ".md":
+                              if anchor not in anchors_by_file.get(resolved, set()):
+                                  errors.append(f"{f.as_posix()}:{lineno}: missing anchor '#{anchor}' in '{path_part}'")
+
+          if errors:
+              print("Documentation / hygiene check failed:", file=sys.stderr)
+              for err in errors:
+                  print(f"  - {err}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"OK: verified {len(md_files)} markdown files, brand index coverage, and repo hygiene.")
+          PY
